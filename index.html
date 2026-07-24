@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Global Auto Dashboard — 20 Countries</title>
+<style>
+/* ── Reset & Base ─────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0D0F14;
+  --surface:#161820;
+  --surface2:#1E2028;
+  --border:#2A2D38;
+  --text:#F0F1F5;
+  --muted:#8A8FA8;
+  --accent:#3B82F6;
+  --pos:#22C55E;
+  --neg:#EF4444;
+  --warn:#F59E0B;
+  --purple:#A78BFA;
+  --radius:10px;
+  --font:'Inter',system-ui,sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;min-height:100vh}
+a{color:var(--accent)}
+
+/* ── Top bar ─────────────────────────────────────────────── */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;background:var(--surface);
+  border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;
+  gap:12px;flex-wrap:wrap;
+}
+.topbar-left{display:flex;align-items:center;gap:10px}
+.logo{font-size:15px;font-weight:700;letter-spacing:-.02em;color:var(--text)}
+.logo span{color:var(--accent)}
+.tag{font-size:10px;background:var(--surface2);color:var(--muted);
+  padding:2px 7px;border-radius:20px;border:1px solid var(--border)}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.refresh-btn{
+  display:flex;align-items:center;gap:5px;
+  background:var(--accent);color:#fff;border:none;
+  padding:6px 14px;border-radius:8px;cursor:pointer;
+  font-size:12px;font-weight:600;font-family:var(--font);
+  transition:opacity .15s,transform .1s;
+}
+.refresh-btn:hover{opacity:.85}
+.refresh-btn:active{transform:scale(.97)}
+.refresh-btn.loading{opacity:.6;pointer-events:none}
+.refresh-btn svg{width:13px;height:13px}
+.refresh-btn.loading svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.last-update{font-size:10.5px;color:var(--muted)}
+.last-update b{color:var(--text)}
+.sheet-link{font-size:10.5px;color:var(--accent);text-decoration:none;
+  padding:5px 10px;border:1px solid var(--border);border-radius:6px;
+  background:var(--surface2)}
+.sheet-link:hover{border-color:var(--accent)}
+
+/* ── Status bar ──────────────────────────────────────────── */
+.statusbar{
+  padding:6px 20px;background:var(--surface2);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);
+  min-height:30px;
+}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.status-dot.ok{background:var(--pos);box-shadow:0 0 6px var(--pos)}
+.status-dot.err{background:var(--neg)}
+.status-dot.loading{background:var(--warn);animation:pulse 1s ease infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── Main layout ─────────────────────────────────────────── */
+.main{padding:16px 20px;max-width:1400px;margin:0 auto}
+
+/* ── World share panel ───────────────────────────────────── */
+.world-panel{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;
+}
+.world-panel-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:12px;flex-wrap:wrap;gap:8px;
+}
+.world-panel-head h3{font-size:12px;font-weight:600;color:var(--text);
+  display:flex;align-items:center;gap:6px}
+.yr-btns{display:flex;gap:4px}
+.yr-btn{font-size:11px;padding:3px 10px;border-radius:16px;
+  border:1px solid var(--border);background:none;cursor:pointer;
+  color:var(--muted);font-family:var(--font);transition:all .12s}
+.yr-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.world-totals{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.world-kpi{background:var(--surface2);border-radius:8px;padding:8px 12px;
+  border-left:3px solid var(--border);min-width:100px}
+.world-kpi .wl{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.world-kpi .wv{font-size:18px;font-weight:700;color:var(--text);margin-top:2px}
+.world-kpi .ws{font-size:11px;margin-top:2px}
+.share-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 20px}
+@media(max-width:640px){.share-grid{grid-template-columns:1fr}}
+.share-row{display:flex;align-items:center;gap:7px;padding:2px 0;font-size:11px}
+.s-flag{font-size:13px;width:18px;flex-shrink:0}
+.s-name{width:88px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-bar{flex:1;background:var(--border);border-radius:20px;height:6px;overflow:hidden}
+.s-fill{height:100%;border-radius:20px;transition:width .4s}
+.s-pct{width:42px;text-align:right;font-weight:700;color:var(--text)}
+.s-abs{width:48px;text-align:right;color:var(--muted);font-size:10px}
+.s-yoy{width:44px;text-align:right;font-size:10px}
+
+/* ── Region + Country tabs ───────────────────────────────── */
+.tabs-section{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:12px 14px;margin-bottom:14px}
+.rtabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.rtab{font-size:11.5px;padding:5px 14px;border-radius:20px;
+  border:1px solid var(--border);background:none;cursor:pointer;
+  color:var(--muted);font-weight:500;font-family:var(--font);transition:all .12s}
+.rtab.active{color:#fff;border-color:transparent}
+.ctabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--border);
+  padding-bottom:0;margin-bottom:0}
+.ctab{font-size:11px;padding:6px 10px;border:none;background:none;cursor:pointer;
+  color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;
+  white-space:nowrap;font-family:var(--font);transition:all .12s}
+.ctab.active{font-weight:700;color:var(--c,var(--text));border-bottom-color:var(--c,var(--text))}
+
+/* ── KPIs ────────────────────────────────────────────────── */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+@media(max-width:640px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:10px 12px;border-left:3px solid var(--kc,var(--border))}
+.kpi-lbl{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
+.kpi-val{font-size:18px;font-weight:700;color:var(--text);line-height:1.15}
+.kpi-sub{font-size:11px;margin-top:2px;font-weight:500}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.neu{color:var(--muted)}
+
+/* ── Year selector + Metric pills ───────────────────────── */
+.controls{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.yr-row{display:flex;align-items:center;gap:5px}
+.yr-lbl{font-size:11px;color:var(--muted);font-weight:500}
+.metric-pills{display:flex;gap:4px;flex-wrap:wrap}
+.mpill{font-size:11px;padding:3px 12px;border-radius:20px;
+  border:1px solid var(--border);background:none;cursor:pointer;
+  color:var(--muted);font-family:var(--font);transition:all .12s}
+.mpill.active{color:#fff;border-color:transparent}
+
+/* ── Table ───────────────────────────────────────────────── */
+.tscroll{overflow-x:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:11px;table-layout:auto}
+thead th{background:var(--surface2);font-weight:600;font-size:10.5px;
+  color:var(--muted);text-align:right;padding:8px 7px;
+  border-bottom:1px solid var(--border);white-space:nowrap}
+thead th:first-child{text-align:left;min-width:42px}
+.grp-prod{background:#1A2744;color:#93C5FD}
+.grp-sales{background:#14311F;color:#86EFAC}
+.grp-exp{background:#2D1B06;color:#FCD34D}
+.grp-imp{background:#1E1033;color:var(--purple)}
+.grp-share{background:#1A1A0A;color:#FDE68A}
+td{padding:7px 7px;text-align:right;border-bottom:1px solid var(--border);color:var(--text)}
+td:first-child{text-align:left;font-weight:600;color:var(--muted);font-size:10.5px}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(255,255,255,.03)}
+.yp{color:var(--pos);font-size:10px;font-weight:700}
+.yn{color:var(--neg);font-size:10px;font-weight:700}
+.yna{color:var(--border);font-size:10px}
+.tot td{font-weight:700;background:var(--surface2);border-top:1px solid var(--border)}
+.imp-td{color:var(--purple);font-weight:600}
+.share-td{color:#FDE68A;font-weight:600;font-size:10.5px}
+.new-row td{background:rgba(59,130,246,.06)}
+
+/* ── Chart ───────────────────────────────────────────────── */
+.chart-section{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:14px 16px}
+.chart-head{display:flex;justify-content:space-between;align-items:flex-start;
+  margin-bottom:8px;flex-wrap:wrap;gap:6px}
+.chart-ttl{font-size:12px;font-weight:600;color:var(--text)}
+.lgd{display:flex;flex-wrap:wrap;gap:10px}
+.lgd-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)}
+.lgd-line{width:16px;height:2px;border-radius:1px;display:inline-block}
+.src{font-size:9.5px;color:var(--border);margin-top:6px;line-height:1.4}
+
+/* ── Claude update panel ─────────────────────────────────── */
+.update-panel{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:14px 16px;margin-top:14px;
+}
+.update-panel h4{font-size:12px;font-weight:600;color:var(--text);margin-bottom:8px;
+  display:flex;align-items:center;gap:6px}
+.prompt-box{
+  background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+  padding:12px 14px;font-size:11px;color:var(--muted);line-height:1.6;
+  font-family:'JetBrains Mono','Courier New',monospace;
+  user-select:all;cursor:text;
+}
+.prompt-box .hl{color:var(--accent)}
+.copy-btn{
+  margin-top:8px;font-size:11px;padding:5px 12px;border-radius:6px;
+  border:1px solid var(--border);background:var(--surface2);color:var(--muted);
+  cursor:pointer;font-family:var(--font);transition:all .12s;
+}
+.copy-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── Formula note ────────────────────────────────────────── */
+.fnote{
+  font-size:10.5px;background:rgba(167,139,250,.08);border-left:3px solid var(--purple);
+  padding:7px 10px;border-radius:6px;color:var(--purple);margin-bottom:12px;line-height:1.5;
+}
+
+/* ── Config overlay ──────────────────────────────────────── */
+.overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);
+  z-index:999;align-items:center;justify-content:center;
+}
+.overlay.open{display:flex}
+.overlay-box{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:24px;max-width:520px;width:90%;
+}
+.overlay-box h3{font-size:14px;font-weight:700;margin-bottom:16px}
+.overlay-box label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;margin-top:12px}
+.overlay-box input{
+  width:100%;background:var(--surface2);border:1px solid var(--border);
+  border-radius:6px;padding:8px 10px;color:var(--text);font-size:12px;font-family:var(--font);
+}
+.overlay-box input:focus{outline:none;border-color:var(--accent)}
+.overlay-btns{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+.btn-primary{background:var(--accent);color:#fff;border:none;padding:7px 16px;
+  border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;font-family:var(--font)}
+.btn-ghost{background:none;color:var(--muted);border:1px solid var(--border);
+  padding:7px 16px;border-radius:7px;cursor:pointer;font-size:12px;font-family:var(--font)}
+.setup-steps{font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:4px}
+.setup-steps li{margin-left:16px}
+
+/* ── Loading skeleton ────────────────────────────────────── */
+.skeleton{background:linear-gradient(90deg,var(--surface2) 25%,var(--border) 50%,var(--surface2) 75%);
+  background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:4px}
+@keyframes shimmer{0%{background-position:200%}100%{background-position:-200%}}
+.sk-row{height:28px;margin-bottom:4px}
+
+/* ── Error state ─────────────────────────────────────────── */
+.error-state{
+  text-align:center;padding:40px 20px;color:var(--muted);
+}
+.error-state .e-icon{font-size:32px;margin-bottom:8px}
+.error-state h3{font-size:14px;color:var(--text);margin-bottom:6px}
+.error-state p{font-size:12px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<!-- ── Top bar ─────────────────────────────────────────────── -->
+<div class="topbar">
+  <div class="topbar-left">
+    <span class="logo">🌏 <span>AutoDash</span></span>
+    <span class="tag">20 Countries · 2023–2026</span>
+  </div>
+  <div class="topbar-right">
+    <span class="last-update" id="lastUpdate">—</span>
+    <a class="sheet-link" id="sheetLink" href="#" target="_blank" title="เปิด Google Sheet">
+      📊 Google Sheet
+    </a>
+    <button class="refresh-btn" id="refreshBtn" onclick="loadData()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M13.5 8A5.5 5.5 0 1 1 8 2.5c1.8 0 3.4.87 4.4 2.2" stroke-linecap="round"/>
+        <path d="M13.5 2.5v3h-3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Refresh
+    </button>
+    <button class="btn-ghost" onclick="document.getElementById('configOverlay').classList.add('open')"
+      style="font-size:11px;padding:5px 11px">⚙️ Config</button>
+  </div>
+</div>
+
+<!-- ── Status bar ──────────────────────────────────────────── -->
+<div class="statusbar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusMsg">กำลังโหลดข้อมูลจาก Google Sheets…</span>
+</div>
+
+<!-- ── Main ────────────────────────────────────────────────── -->
+<div class="main">
+
+  <!-- World share panel -->
+  <div class="world-panel">
+    <div class="world-panel-head">
+      <h3>🌐 สัดส่วนการผลิตโลก (OICA)
+        <span class="yr-btns">
+          <button class="yr-btn" data-wy="2023" onclick="setWY(2023)">2023</button>
+          <button class="yr-btn" data-wy="2024" onclick="setWY(2024)">2024</button>
+          <button class="yr-btn active" data-wy="2025" onclick="setWY(2025)">2025</button>
+        </span>
+      </h3>
+    </div>
+    <div class="world-totals" id="worldTotals"></div>
+    <div class="share-grid" id="shareBars"></div>
+  </div>
+
+  <!-- Region + country tabs -->
+  <div class="tabs-section">
+    <div class="rtabs" id="rtabs">
+      <button class="rtab active" data-r="europe"   onclick="setR('europe')">🌍 ยุโรป (5)</button>
+      <button class="rtab"        data-r="americas" onclick="setR('americas')">🌎 อเมริกา (5)</button>
+      <button class="rtab"        data-r="asia"     onclick="setR('asia')">🌏 เอเชีย (9)</button>
+      <button class="rtab"        data-r="africa"   onclick="setR('africa')">🌍 แอฟริกา (1)</button>
+    </div>
+    <div class="ctabs" id="ctabs"></div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpis" id="kpis">
+    <div class="kpi"><div class="skeleton sk-row"></div></div>
+    <div class="kpi"><div class="skeleton sk-row"></div></div>
+    <div class="kpi"><div class="skeleton sk-row"></div></div>
+    <div class="kpi"><div class="skeleton sk-row"></div></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="yr-row">
+      <span class="yr-lbl">📅 ปี:</span>
+      <div class="yr-btns">
+        <button class="yr-btn" data-ty="2023" onclick="setTY(2023)">2023</button>
+        <button class="yr-btn" data-ty="2024" onclick="setTY(2024)">2024</button>
+        <button class="yr-btn" data-ty="2025" onclick="setTY(2025)">2025</button>
+        <button class="yr-btn active" data-ty="2026" onclick="setTY(2026)">2026 ✦</button>
+      </div>
+    </div>
+    <div class="metric-pills">
+      <button class="mpill active" data-m="all"        onclick="setM('all')">📊 ทั้งหมด</button>
+      <button class="mpill"        data-m="production" onclick="setM('production')">⚙️ ผลิต</button>
+      <button class="mpill"        data-m="sales"      onclick="setM('sales')">🏠 ขาย</button>
+      <button class="mpill"        data-m="exports"    onclick="setM('exports')">✈️ ส่งออก</button>
+      <button class="mpill"        data-m="imports"    onclick="setM('imports')">📦 Implied Import</button>
+    </div>
+  </div>
+
+  <!-- Formula note -->
+  <div class="fnote">
+    📌 <b>Implied Import</b> = ยอดขาย − ผลิต + ส่งออก &nbsp;|&nbsp;
+    บวก = นำเข้าสุทธิ &nbsp;|&nbsp; ลบ = ผลิตเกิน / ส่งออกสุทธิ
+  </div>
+
+  <!-- Table -->
+  <div class="tscroll" id="tableWrap">
+    <div style="padding:20px;text-align:center">
+      <div class="skeleton sk-row" style="margin-bottom:6px"></div>
+      <div class="skeleton sk-row" style="margin-bottom:6px"></div>
+      <div class="skeleton sk-row"></div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-section">
+    <div class="chart-head">
+      <span class="chart-ttl" id="chartTitle">แนวโน้ม</span>
+      <div class="lgd" id="lgd"></div>
+    </div>
+    <div style="position:relative;height:190px">
+      <canvas id="chart" aria-label="Automotive trend chart"></canvas>
+    </div>
+    <p class="src" id="srcNote"></p>
+  </div>
+
+  <!-- Claude update panel -->
+  <div class="update-panel">
+    <h4>🤖 อัปเดตข้อมูลด้วย Claude AI</h4>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:8px;line-height:1.5">
+      Copy prompt ด้านล่างไปวางใน Claude แล้วแนบข้อมูลใหม่ — Claude จะบอกค่าที่ต้องใส่ใน Google Sheet ให้ทันที
+    </p>
+    <div class="prompt-box" id="claudePrompt">
+กรุณาช่วยอัปเดตข้อมูลยานยนต์รายเดือนในตาราง Google Sheet ของฉัน
+
+<span class="hl">ข้อมูลใหม่จาก MarkLines:</span>
+[ประเทศ]: [เดือน] [ปี]
+- Production: [จำนวน] คัน
+- Domestic Sales: [จำนวน] คัน
+- Exports: [จำนวน] คัน
+
+กรุณาระบุ:
+1. ค่าที่ต้องใส่ในแต่ละ column (Prod_[ปี], Sales_[ปี], Exp_[ปี])
+2. แถวที่ต้องแก้ (ชื่อเดือน)
+3. Sheet ที่ต้องเปิด (ชื่อประเทศ)
+    </div>
+    <button class="copy-btn" onclick="copyPrompt()">📋 Copy Prompt</button>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ── Config Overlay ──────────────────────────────────────── -->
+<div class="overlay" id="configOverlay" onclick="closeConfigIfOutside(event)">
+  <div class="overlay-box">
+    <h3>⚙️ ตั้งค่า Google Sheet</h3>
+    <ol class="setup-steps">
+      <li>สร้าง Google Spreadsheet ใหม่</li>
+      <li>สร้าง Sheet ชื่อตรงกับประเทศ (e.g. "Thailand", "China")</li>
+      <li>ใส่หัว column: <b>Month, Prod_2023, Sales_2023, Exp_2023, Prod_2024…</b></li>
+      <li>File → Share → เปลี่ยนเป็น "Anyone with link" → Viewer</li>
+      <li>Copy Spreadsheet ID จาก URL แล้วใส่ด้านล่าง</li>
+    </ol>
+    <label>Spreadsheet ID</label>
+    <input type="text" id="cfgSheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms"
+      value="">
+    <label>Sheet Name สำหรับประเทศที่เลือก (ปล่อยว่าง = ใช้ชื่อประเทศอัตโนมัติ)</label>
+    <input type="text" id="cfgSheetName" placeholder="Thailand">
+    <div class="overlay-btns">
+      <button class="btn-ghost" onclick="document.getElementById('configOverlay').classList.remove('open')">ยกเลิก</button>
+      <button class="btn-primary" onclick="saveConfig()">💾 บันทึก</button>
+    </div>
+    <p style="font-size:10px;color:var(--muted);margin-top:12px;line-height:1.5">
+      ถ้ายังไม่มี Sheet: webapp จะใช้ข้อมูล built-in ล่าสุด (อัปเดต 24 ก.ค. 2026)
+      และแสดงปุ่ม Refresh เพื่อดึง Sheet เมื่อพร้อม
+    </p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════════
+   CONFIGURATION
+═══════════════════════════════════════════════════════════ */
+const CONFIG = {
+  // Set your Google Spreadsheet ID here, or via the Config panel
+  sheetId: localStorage.getItem('sheetId') || '',
+  // OICA world production
+  worldProd: { 2023: 93546599, 2024: 92500000, 2025: 93500000 },
+  worldYoY:  { 2023: 10.0, 2024: -1.1, 2025: 1.1 },
+};
+
+/* ═══════════════════════════════════════════════════════════
+   STATIC DATA (built-in fallback — updated 24 Jul 2026)
+   Format: [J,F,M,A,M,J,J,A,S,O,N,D]  null = no data
+═══════════════════════════════════════════════════════════ */
+const BUILT_IN = {
+  china:{ label:'จีน',flag:'🇨🇳',color:'#EF4444',
+    src:'CAAM via MarkLines · มิ.ย. 2026: ส่งออก 1.037M ครั้งแรกในประวัติศาสตร์ | ขาย -3.2%',
+    production:{2023:[1793000,1612000,2612000,2342000,2327000,2602000,2622000,2601000,2859000,2893000,2709000,3420000],2024:[2371000,1969000,2934000,2429000,2553000,2497000,2794000,2739000,2989000,3100000,3080000,3570000],2025:[2547000,2031000,3220000,2750000,2870000,2803000,3200000,3100000,3400000,3310000,3250000,3580000],2026:[2547000,1672000,3030000,2790000,2760000,2760000,null,null,null,null,null,null]},
+    sales:{2023:[1649000,1758000,2488000,2168000,2382000,2406000,2563000,2385000,2848000,2898000,2594000,3428000],2024:[2046000,1713000,2990000,2327000,2416000,2404000,2726000,2681000,2942000,3105000,3107000,3389000],2025:[2282000,1777000,3395000,2784000,2950000,2859000,3295000,3100000,3430000,3110000,3050000,3518000],2026:[2215000,1805000,2900000,2630000,2630000,2810000,null,null,null,null,null,null]},
+    exports:{2023:[299600,301600,379400,373700,382300,404200,403200,338400,428600,483500,482300,499000],2024:[443000,401000,491000,416000,481000,483000,504000,490000,527000,545000,604000,578000],2025:[470000,428000,592000,536000,580000,592000,615000,611000,652000,666000,650000,630000],2026:[588000,672000,875000,767000,929000,1037000,null,null,null,null,null,null]}},
+  japan:{ label:'ญี่ปุ่น',flag:'🇯🇵',color:'#F87171',
+    src:'JADA/JAMA via MarkLines · มิ.ย. 2026 ผลิต +7.4%=744K ขาย +8.6%=426,883',
+    production:{2023:[548860,586780,722800,637000,590532,727097,684400,720300,806639,779814,724600,705248],2024:[548000,590000,679000,674000,616678,656391,705000,719000,725557,777569,715000,645363],2025:[648550,698550,688025,663000,604356,690433,712000,695000,724397,776072,720000,656562],2026:[null,null,null,700000,684000,744000,null,null,null,null,null,null]},
+    sales:{2023:[319800,348200,535500,396600,404200,481300,381200,461000,450500,448700,413000,374800],2024:[320100,330700,519500,355500,385600,428600,346600,422500,437800,402200,388600,330900],2025:[337400,358700,499600,370100,380000,421200,358000,426000,428214,395189,369721,335459],2026:[367748,394965,490640,421000,421000,426883,null,null,null,null,null,null]},
+    exports:{2023:[268600,305800,381000,336900,352700,384938,348500,367400,340700,382897,349600,411108],2024:[279600,327500,380500,328000,343700,342804,341000,351000,360000,370154,342000,379074],2025:[289623,340334,337643,315000,316000,346907,348000,355000,357000,371599,350000,353000],2026:[null,null,null,null,null,null,null,null,null,null,null,null]}},
+  korea:{ label:'เกาหลีใต้',flag:'🇰🇷',color:'#A78BFA',
+    src:'KAMA via MarkLines · พ.ค. 2026 ขาย 97,096 (-14.2%) | เม.ย. 117,300 (-8.8%)',
+    production:{2023:[311800,298500,380500,344600,367200,358400,300200,329200,375700,381400,358700,335700],2024:[329700,312500,381600,336500,360200,339700,300400,330000,381200,387500,345500,297700],2025:[310000,295000,360000,322000,348000,328000,298000,318000,368000,376000,341000,299000],2026:[296000,279000,348000,322000,298000,318000,null,null,null,null,null,null]},
+    sales:{2023:[109700,113600,146500,133800,132000,135600,106500,106500,106400,132000,137700,114300],2024:[105500,107800,123700,113800,115900,121200,107800,111700,112100,117700,113000,105500],2025:[90700,102600,123700,114200,117900,120900,107200,110600,115900,115200,115800,115800],2026:[99500,105900,130400,117300,97096,108000,null,null,null,null,null,null]},
+    exports:{2023:[213500,196500,248700,221900,237100,233200,197700,223800,249400,256100,223000,215700],2024:[228600,211900,254100,227300,246400,222300,196800,215900,271600,273000,232600,193400],2025:[214000,195000,240000,210000,229000,207000,190000,207000,252000,260000,215000,185000],2026:[192000,174000,224000,null,null,null,null,null,null,null,null,null]}},
+  india:{ label:'อินเดีย',flag:'🇮🇳',color:'#F59E0B',
+    src:'SIAM via MarkLines · มิ.ย. 2026 ขาย wholesale 326,068 (+18.2%) | Q2 +24.5%',
+    production:{2023:[330000,310000,400000,370000,380000,370000,360000,380000,400000,400000,390000,390000],2024:[348000,330000,420000,385000,400000,390000,375000,400000,420000,420000,408000,409000],2025:[360000,345000,461000,400000,415000,404000,388000,414000,430000,430000,420000,420000],2026:[380000,380000,461000,460000,455000,430000,null,null,null,null,null,null]},
+    sales:{2023:[283000,265000,352000,328000,337000,328000,317000,333000,344000,367000,327000,362000],2024:[297000,279000,368000,343000,358000,341000,324000,348000,370000,376000,353000,390000],2025:[305000,288000,381000,360000,370000,355000,337000,360000,372000,381000,360000,381000],2026:[379394,418000,437000,437312,438854,326068,null,null,null,null,null,null]},
+    exports:{2023:[48000,45000,58000,52000,55000,53000,51000,54000,56000,58000,53000,59000],2024:[51000,48000,62000,56000,59000,56000,54000,57000,60000,62000,57000,65000],2025:[55000,52000,67000,61000,64000,61000,58000,62000,66000,68000,62000,72000],2026:[60000,57000,73000,null,null,null,null,null,null,null,null,null]}},
+  thailand:{ label:'ไทย',flag:'🇹🇭',color:'#38BDF8',
+    src:'FTI via MarkLines · พ.ค. 2026 ผลิต -17.9% (Middle East) | ขาย +10.6% | H1 ผลิต -1.1%',
+    production:{2023:[149865,149890,158700,157100,164200,154800,146500,163900,155500,158734,159400,133621],2024:[142300,139100,160200,137500,145600,129200,126300,125000,124900,118842,117251,104878],2025:[107103,114044,131352,104250,116700,122300,119500,118600,127900,135685,130222,116000],2026:[118386,117952,133413,103794,114214,null,null,null,null,null,null,null]},
+    sales:{2023:[73648,68850,89000,82000,80700,68700,67000,68250,62800,58963,61700,68326],2024:[58200,52800,65000,55700,54000,50100,46394,44700,39100,37691,42309,58200],2025:[48082,49313,55798,47193,52229,50700,46600,46200,48350,49900,51044,55700],2026:[73976,48242,59865,48394,57765,null,null,null,null,null,null,null]},
+    exports:{2023:[91300,97900,109200,101600,104200,100300,99500,104100,100600,96800,99600,90305],2024:[86300,97321,95000,80700,84200,78500,76900,76800,77600,84334,89646,76346],2025:[62321,81236,80914,65730,71800,77800,70100,71179,86056,82603,78000,65000],2026:[58405,81195,80394,60190,55000,null,null,null,null,null,null,null]}},
+  malaysia:{ label:'มาเลเซีย',flag:'🇲🇾',color:'#2563EB',
+    src:'MAA via MarkLines · ม.ค. 2026 ผลิต 45K · Proton Q1 ขาย +40.1%',
+    production:{2023:[52000,51000,64000,57000,61000,60000,54000,60000,62000,63000,58000,48000],2024:[54000,53000,66000,59000,63000,62000,56000,62000,64000,65000,60000,50000],2025:[51000,50000,62000,56000,60000,58000,53000,58000,60000,61000,57000,47000],2026:[45000,null,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[61000,55000,70000,65000,68000,65000,61000,62000,64000,64000,62000,73000],2024:[65000,59000,74000,68000,72000,68000,64000,65000,67000,68000,65000,77000],2025:[67000,61000,76000,70000,74000,70000,66000,67000,69000,70000,67000,79000],2026:[64000,null,null,null,null,null,null,null,null,null,null,null]},
+    exports:{2023:[3200,2900,3700,3300,3500,3400,3100,3400,3600,3600,3300,2700],2024:[3400,3100,3900,3500,3700,3600,3300,3600,3800,3800,3500,2900],2025:[3200,2900,3700,3300,3500,3400,3100,3400,3600,3600,3300,2700],2026:[3000,null,null,null,null,null,null,null,null,null,null,null]}},
+  indonesia:{ label:'อินโดนีเซีย',flag:'🇮🇩',color:'#BE185D',
+    src:'Gaikindo via MarkLines · ม.ค. 2026: ผลิต 82K, ขาย 61K',
+    production:{2023:[104000,93000,117000,106000,111000,110000,100000,110000,116000,118000,108000,99000],2024:[95000,85000,107000,97000,101000,100000,91000,100000,106000,108000,99000,90000],2025:[87000,78000,98000,89000,93000,92000,84000,92000,97000,99000,91000,83000],2026:[82000,null,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[81000,74000,92000,85000,88000,87000,79000,87000,90000,91000,84000,96000],2024:[71000,65000,80000,74000,76000,76000,69000,76000,78000,79000,74000,84000],2025:[66000,60000,75000,69000,71000,71000,64000,71000,73000,74000,69000,78000],2026:[61000,null,null,null,null,null,null,null,null,null,null,null]},
+    exports:{2023:[25000,22000,28000,25000,27000,26000,24000,26000,28000,28000,26000,22000],2024:[23000,20000,25000,23000,24000,24000,22000,24000,25000,26000,24000,20000],2025:[21000,19000,23000,21000,22000,22000,20000,22000,23000,24000,22000,19000],2026:[20000,null,null,null,null,null,null,null,null,null,null,null]}},
+  taiwan:{ label:'ไต้หวัน',flag:'🇹🇼',color:'#06B6D4',
+    src:'TTVMA via MarkLines · ม.ค.+22%, ก.พ.+30%',
+    production:{2023:[19800,17200,24500,22300,23500,22800,20400,23200,24100,24600,22600,19200],2024:[18900,17000,23500,21300,22400,21700,19400,22100,23000,23400,21600,18300],2025:[17500,15800,21800,19700,20700,20100,18000,20500,21300,21600,20000,17000],2026:[17000,15600,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[29800,26100,52200,38500,42000,38200,33500,39200,41800,43600,43100,46000],2024:[28400,24900,49700,36700,40100,36500,32000,37500,40000,41600,33000,51259],2025:[22100,19600,44900,31600,34500,31400,27400,32200,34400,35600,33000,55600],2026:[27000,25500,null,null,null,null,null,null,null,null,null,null]},
+    exports:{2023:[3100,2700,3900,3500,3700,3500,3100,3500,3700,3800,3500,2900],2024:[2900,2600,3700,3300,3500,3300,2900,3300,3500,3600,3300,2700],2025:[2700,2400,3400,3100,3200,3100,2700,3100,3200,3300,3100,2500],2026:[2500,2300,null,null,null,null,null,null,null,null,null,null]}},
+  vietnam:{ label:'เวียดนาม',flag:'🇻🇳',color:'#DC2626',
+    src:'VAMA+VinFast via MarkLines · Q1 2026 ขาย +31.3% | EV ~35%',
+    production:{2023:[18500,14200,23800,20500,21800,20900,18200,20800,22100,22800,20500,17200],2024:[20500,15800,26400,22800,24200,23200,20200,23100,24600,25300,22800,19100],2025:[24800,19100,31900,27600,29300,28100,24500,28000,29800,30700,27600,23100],2026:[29700,19300,38700,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[19200,17800,30500,24600,26800,25200,20300,24500,26100,25400,27953,31900],2024:[19243,11633,27516,23000,28400,26300,22500,22000,33100,35800,44200,47000],2025:[36875,19278,38704,23186,30000,32000,28000,30000,38000,44800,67987,70000],2026:[36875,19278,38704,null,null,null,null,null,null,null,null,null]},
+    exports:{2023:[null,null,null,null,null,null,null,null,null,null,null,null],2024:[null,null,null,null,null,null,null,null,null,null,null,null],2025:[null,null,null,null,null,null,null,null,null,null,null,null],2026:[null,null,null,null,null,null,null,null,null,null,null,null]}},
+  usa:{ label:'สหรัฐอเมริกา',flag:'🇺🇸',color:'#F59E0B',
+    src:"Ward's via MarkLines · มิ.ย. 2026 ขาย 1,366,093 (+7.8%) HEV ↑ | H1 -2.7%",
+    production:{2023:[880000,790000,1010000,920000,960000,940000,870000,950000,960000,960000,900000,870000],2024:[870000,780000,970000,900000,930000,910000,850000,900000,910000,910000,880000,840000],2025:[820000,750000,930000,870000,900000,880000,830000,890000,895000,890000,860000,810000],2026:[null,null,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[1068373,1120217,1369375,1229756,1370893,1371047,1321001,1371830,1345800,1360000,1242376,1454597],2024:[1104953,1148000,1560000,1327976,1444543,1310000,1277232,1459369,1390000,1455000,1352000,1494776],2025:[1104953,1148000,1607835,1400000,1453000,1371830,1371830,1459369,1400000,1420000,1274624,1476588],2026:[1104953,1200000,1397835,1354000,1468038,1366093,null,null,null,null,null,null]},
+    exports:{2023:[196000,188000,215000,202000,212000,207000,200000,203000,198000,205000,198000,209000],2024:[188000,192000,208000,195000,204000,198000,193000,197000,195000,199000,194000,201000],2025:[180000,185000,200000,188000,196000,190000,185000,190000,188000,192000,186000,194000],2026:[null,null,null,null,null,null,null,null,null,null,null,null]}},
+  mexico:{ label:'เม็กซิโก',flag:'🇲🇽',color:'#22C55E',
+    src:'AMIA/AMDA via MarkLines · มิ.ย. 2026 ขาย 131K | เม.ย. 118,900 (+8.6%)',
+    production:{2023:[285000,259000,341000,302000,318000,320000,292000,328000,350000,348000,320000,293000],2024:[295000,283000,355000,315000,330000,332000,302000,340000,365000,362000,333000,296000],2025:[288000,270000,348000,308000,322000,325000,295000,333000,355000,352000,326000,289000],2026:[298000,278000,344000,308000,322000,331000,null,null,null,null,null,null]},
+    sales:{2023:[115000,108000,140000,125000,130000,128000,117000,126000,130000,131000,122000,128000],2024:[122000,115000,148000,133000,138000,136000,124000,134000,138000,139000,130000,136000],2025:[127000,120000,155000,139000,144000,142000,130000,140000,144000,145000,136000,142000],2026:[133000,126000,162000,118900,138000,131000,null,null,null,null,null,null]},
+    exports:{2023:[270000,246000,323000,286000,301000,303000,276000,310000,332000,330000,304000,278000],2024:[280000,268000,336000,298000,312000,314000,286000,321000,345000,342000,315000,280000],2025:[273000,256000,330000,292000,305000,308000,280000,315000,336000,333000,309000,274000],2026:[283000,263000,343000,null,null,null,null,null,null,null,null,null]}},
+  canada:{ label:'แคนาดา',flag:'🇨🇦',color:'#3B82F6',
+    src:'DesRosiers via MarkLines · มิ.ย. 2026 ขาย 182,000 (+1.9%) | H1 -2.6%',
+    production:{2023:[117260,109200,134460,128900,135420,130200,123400,130600,124500,127800,129700,122800],2024:[104800,118500,128000,117200,110800,120000,121200,115300,120400,115500,121400,101400],2025:[98700,105200,115000,110500,108000,115300,116500,112000,114200,113200,112300,98700],2026:[null,null,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[98259,107050,147720,144069,153500,143900,140942,148000,163200,145957,138747,120698],2024:[112862,129000,171000,164000,160000,155000,161000,161000,157000,162000,176000,172000],2025:[117500,125500,185000,186000,176000,178000,172000,160000,163000,160000,165000,155000],2026:[114000,121900,170000,178000,184000,182000,null,null,null,null,null,null]},
+    exports:{2023:[95000,88500,110000,105000,112000,107000,100000,106000,101000,104000,106000,99000],2024:[86000,97000,105000,96000,91000,99000,99500,94200,98700,94700,99500,83200],2025:[81000,86000,94000,90500,88500,94500,95500,91700,93500,92600,92000,80800],2026:[null,null,null,null,null,null,null,null,null,null,null,null]}},
+  brazil:{ label:'บราซิล',flag:'🇧🇷',color:'#16A34A',
+    src:'ANFAVEA via MarkLines · มิ.ย. 2026 ขาย 272,474 (+28%) ผลิต +17.2% | พ.ค. +21.6%',
+    production:{2023:[165428,164508,221543,205827,218461,205831,183114,226813,209989,199758,202675,171578],2024:[180596,166441,231026,217492,166878,213068,246721,259613,230189,249177,236146,191773],2025:[181393,222726,242567,218590,214749,228430,251062,237490,226810,245100,237900,184474],2026:[159552,204345,270104,235000,262000,295000,null,null,null,null,null,null]},
+    sales:{2023:[159920,160122,199850,189200,189840,202850,185120,194000,188250,193680,197340,213440],2024:[152840,157300,213125,204542,180256,214304,225458,221490,220910,249938,241623,249975],2025:[130500,163284,240540,223450,210680,228950,245120,239480,235600,248300,252400,240540],2026:[170536,185163,269483,248000,274317,272474,null,null,null,null,null,null]},
+    exports:{2023:[43350,30875,39230,32476,34350,36280,35860,27640,27418,31276,24050,21578],2024:[23360,34840,31920,31220,30390,33780,36450,30580,41629,43549,39339,21427],2025:[31670,50770,51930,47280,65850,65610,67340,59820,58230,59150,52740,17510],2026:[25855,33511,40400,null,null,null,null,null,null,null,null,null]}},
+  argentina:{ label:'อาร์เจนตินา',flag:'🇦🇷',color:'#7C3AED',
+    src:'ADEFA via MarkLines',
+    production:{2023:[37000,35000,45000,40000,42000,42000,35000,43000,46000,47000,43000,34000],2024:[25000,24000,31000,27000,28000,28000,24000,29000,31000,32000,29000,23000],2025:[28000,27000,35000,31000,32000,32000,27000,33000,35000,36000,33000,26000],2026:[30000,29000,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[22000,22000,29000,27000,27000,27000,25000,27000,28000,28000,27000,28000],2024:[14000,14000,19000,17000,18000,17000,15000,18000,19000,19000,18000,19000],2025:[23000,24000,31000,29000,30000,29000,27000,30000,31000,31000,30000,31000],2026:[28000,30000,null,null,null,null,null,null,null,null,null,null]},
+    exports:{2023:[16000,14000,18000,16000,17000,16000,14000,17000,19000,19000,17000,14000],2024:[11000,10000,13000,11000,12000,11000,10000,12000,13000,13000,12000,10000],2025:[13000,12000,15000,14000,14000,13000,12000,14000,15000,15000,14000,12000],2026:[14000,13000,null,null,null,null,null,null,null,null,null,null]}},
+  germany:{ label:'เยอรมนี',flag:'🇩🇪',color:'#6B7280',
+    src:'VDA/KBA via MarkLines · มิ.ย. 2026 ขาย 296,378 (+15.7%) BEV +78.2% | H1 +5.8%',
+    production:{2023:[328000,297000,385000,349000,354000,374000,312000,386000,390000,380000,342000,267000],2024:[306000,289000,374000,329000,338000,350000,298000,356000,353000,355000,308000,225000],2025:[290000,275000,360000,315000,325000,335000,282000,340000,345000,340000,298000,218000],2026:[null,null,null,310000,328000,340000,null,null,null,null,null,null]},
+    sales:{2023:[210000,232000,341000,246000,280000,288000,258000,295000,298000,296000,275000,248000],2024:[226000,253000,364000,267000,306000,313000,281000,313000,311000,308000,286000,258000],2025:[235000,263000,379000,278000,315000,325000,290000,325000,322000,315000,295000,265000],2026:[247000,273000,394000,249200,274700,296378,null,null,null,null,null,null]},
+    exports:{2023:[265000,240000,315000,285000,290000,308000,254000,316000,318000,312000,281000,218000],2024:[250000,237000,306000,269000,277000,286000,244000,291000,289000,290000,253000,185000],2025:[237000,225000,294000,258000,266000,274000,232000,278000,282000,278000,244000,179000],2026:[null,null,null,null,null,null,null,null,null,null,null,null]}},
+  uk:{ label:'สหราชอาณาจักร',flag:'🇬🇧',color:'#DC2626',
+    src:'SMMT via MarkLines · มิ.ย. 2026 ขาย 200K est | มี.ค. ผลิต 72,511 (-8.2%)',
+    production:{2023:[55600,76200,98500,82400,88300,84200,40000,79100,110200,91500,105176,116000],2024:[67900,82100,84700,73600,80500,78000,35000,74500,90300,76300,76965,52088],2025:[69200,82300,79000,62200,68800,66400,32000,65900,75700,65500,65932,31400],2026:[67415,68061,72511,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[131994,69585,369000,109000,175400,182000,140000,105000,303000,183000,178000,128000],2024:[137000,70000,385000,125000,172000,173000,134000,102000,311000,174000,161000,128000],2025:[144127,83948,382476,110000,168000,160000,128000,98000,303000,168000,147000,109000],2026:[144127,90100,380627,102000,155000,200000,null,null,null,null,null,null]},
+    exports:{2023:[40600,56900,72100,63500,66700,64800,30500,60600,83200,71500,78455,88600],2024:[53100,65800,65500,57400,62500,60700,27600,57700,70300,58500,63322,52088],2025:[53200,65400,62000,48700,53900,52200,25600,51900,58800,51800,49907,23200],2026:[53034,54446,59162,null,null,null,null,null,null,null,null,null]}},
+  france:{ label:'ฝรั่งเศส',flag:'🇫🇷',color:'#2563EB',
+    src:'PFA/CCFA via MarkLines · มิ.ย. 2026 ขาย 155,600 est | ก.พ. 120,764 (-14.7%)',
+    production:{2023:[74000,72000,110000,88000,95000,95000,52000,99000,113000,97000,99000,106000],2024:[76000,73000,107000,85000,92000,92000,50000,96000,110000,94000,96000,79000],2025:[72000,69000,101000,81000,87000,87000,47000,91000,104000,89000,91000,131000],2026:[null,null,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[132300,110400,199600,138900,164000,163700,103000,118000,217800,176000,152000,96000],2024:[130000,104000,195000,136000,157000,158000,99000,115000,208000,171000,136000,115000],2025:[120000,98000,188000,126000,148000,145000,91000,108000,195000,159000,121000,131000],2026:[null,120764,163200,131000,148000,155600,null,null,null,null,null,null]},
+    exports:{2023:[58000,57000,88000,70000,76000,76000,40000,79000,90000,78000,79000,78000],2024:[59000,57000,85000,67000,73000,73000,38000,75000,86000,74000,75000,68000],2025:[55000,53000,80000,63000,68000,68000,36000,71000,81000,70000,71000,85000],2026:[null,null,null,null,null,null,null,null,null,null,null,null]}},
+  italy:{ label:'อิตาลี',flag:'🇮🇹',color:'#059669',
+    src:'ANFIA via MarkLines · มิ.ย. 2026 ขาย 175K est | มี.ค. +7.6% | Q1 +9.2%',
+    production:{2023:[35000,34000,52000,42000,50000,52000,28000,55000,58000,62000,68000,46000],2024:[33000,33000,50000,40000,48000,50000,27000,53000,56000,59000,59000,42000],2025:[31000,31000,47000,38000,45000,47000,25000,50000,53000,56000,56000,41000],2026:[null,null,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[93618,112895,172296,130820,131780,148032,102000,114000,149000,139052,139278,111136],2024:[140800,135400,161800,128600,123900,132300,99000,110000,133000,126488,124251,105715],2025:[133692,137954,172223,120000,123600,131000,96000,106000,133800,125826,124222,108075],2026:[142039,157334,185367,140000,145000,175000,null,null,null,null,null,null]},
+    exports:{2023:[27000,27000,42000,34000,40000,42000,22000,44000,47000,50000,55000,37000],2024:[26000,26000,40000,32000,38000,40000,21000,42000,45000,47000,47000,33000],2025:[24000,24000,37000,30000,36000,37000,20000,40000,42000,44000,44000,32000],2026:[null,null,null,null,null,null,null,null,null,null,null,null]}},
+  turkey:{ label:'ตุรกี',flag:'🇹🇷',color:'#92400E',
+    src:'OSD via MarkLines · มิ.ย. 2026 ผลิต 114K est, ขาย 113K',
+    production:{2023:[114000,107000,140000,122000,128000,133000,110000,133000,135000,134000,122000,100000],2024:[106000,99000,130000,113000,119000,123000,102000,123000,125000,124000,113000,93000],2025:[100000,94000,123000,107000,112000,116000,97000,116000,118000,117000,107000,88000],2026:[104000,97000,107000,105000,112000,114000,null,null,null,null,null,null]},
+    sales:{2023:[98000,97000,130000,113000,120000,122000,108000,122000,121000,120000,110000,107000],2024:[98000,97000,130000,113000,120000,122000,108000,122000,121000,120000,110000,107000],2025:[90000,89000,119000,104000,110000,112000,99000,112000,111000,110000,101000,98000],2026:[93000,88000,106000,108000,112000,113000,null,null,null,null,null,null]},
+    exports:{2023:[85000,80000,105000,91000,96000,100000,82000,100000,101000,100000,91000,75000],2024:[79000,75000,98000,85000,89000,93000,77000,93000,94000,93000,85000,70000],2025:[75000,71000,93000,80000,84000,88000,73000,88000,89000,88000,80000,66000],2026:[78000,73000,80000,null,null,null,null,null,null,null,null,null]}},
+  southafrica:{ label:'แอฟริกาใต้',flag:'🇿🇦',color:'#15803D',
+    src:'NAAMSA via MarkLines · ม.ค. 2026 ขาย 42K (+5%)',
+    production:{2023:[48000,43000,54000,49000,51000,51000,45000,52000,54000,55000,50000,41000],2024:[44000,40000,50000,45000,47000,47000,42000,48000,50000,51000,46000,38000],2025:[46000,42000,52000,47000,49000,49000,44000,50000,52000,53000,48000,40000],2026:[47000,null,null,null,null,null,null,null,null,null,null,null]},
+    sales:{2023:[40000,37000,50000,44000,47000,47000,41000,47000,45000,45000,41000,48000],2024:[37000,34000,45000,40000,42000,40000,36000,42000,41000,41000,38000,41000],2025:[40000,37000,48000,43000,45000,44000,39000,45000,44000,44000,41000,50000],2026:[42000,null,null,null,null,null,null,null,null,null,null,null]},
+    exports:{2023:[27000,24000,31000,28000,29000,29000,26000,30000,31000,32000,29000,24000],2024:[25000,22000,28000,26000,27000,27000,24000,28000,29000,30000,27000,22000],2025:[26000,23000,29000,27000,28000,28000,25000,29000,30000,31000,28000,23000],2026:[27000,null,null,null,null,null,null,null,null,null,null,null]}},
+};
+
+/* ═══════════════════════════════════════════════════════════
+   REGIONS & STATE
+═══════════════════════════════════════════════════════════ */
+const REGIONS = {
+  europe:  {label:'ยุโรป',   color:'#6B7280', countries:['germany','uk','france','italy','turkey']},
+  americas:{label:'อเมริกา',color:'#F59E0B', countries:['usa','mexico','canada','brazil','argentina']},
+  asia:    {label:'เอเชีย', color:'#38BDF8', countries:['china','japan','korea','india','thailand','malaysia','indonesia','taiwan','vietnam']},
+  africa:  {label:'แอฟริกา',color:'#22C55E', countries:['southafrica']},
+};
+const MO = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+let DB = {...BUILT_IN};  // live data (may be overwritten by Sheet)
+let R='europe', C='germany', M='all', WY=2025, TY=2026, chartInst=null;
+let usingSheet = false;
+
+/* ═══════════════════════════════════════════════════════════
+   GOOGLE SHEETS FETCH
+   URL pattern: https://docs.google.com/spreadsheets/d/ID/gviz/tq?tqx=out:csv&sheet=SheetName
+═══════════════════════════════════════════════════════════ */
+async function fetchSheet(countryId) {
+  const sheetId = CONFIG.sheetId;
+  if (!sheetId) return null;
+  const d = BUILT_IN[countryId];
+  if (!d) return null;
+  const sheetName = encodeURIComponent(d.label_en || countryId);
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${sheetName}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const text = await res.text();
+    return parseSheetCSV(text, countryId);
+  } catch(e) { return null; }
+}
+
+function parseSheetCSV(csv, countryId) {
+  // Expected columns: Month, Prod_2023, Sales_2023, Exp_2023, Prod_2024, Sales_2024, Exp_2024, Prod_2025, Sales_2025, Exp_2025, Prod_2026, Sales_2026, Exp_2026
+  const lines = csv.split('\n').map(l => l.replace(/\r/,'').split(',').map(v => v.replace(/"/g,'').trim()));
+  if (lines.length < 2) return null;
+  const header = lines[0].map(h => h.toLowerCase().replace(/ /g,'_'));
+  const years = [2023,2024,2025,2026];
+  const metrics = ['production','sales','exports'];
+  const keys = {
+    production: ['prod_2023','prod_2024','prod_2025','prod_2026'],
+    sales:      ['sales_2023','sales_2024','sales_2025','sales_2026'],
+    exports:    ['exp_2023','exp_2024','exp_2025','exp_2026'],
+  };
+  const result = {production:{},sales:{},exports:{}};
+  years.forEach(y => { metrics.forEach(m => { result[m][y] = Array(12).fill(null); }); });
+  lines.slice(1).forEach((row, ri) => {
+    if (ri > 11) return;
+    metrics.forEach(m => {
+      keys[m].forEach((key, yi) => {
+        const ci = header.indexOf(key);
+        if (ci >= 0) {
+          const val = parseFloat(row[ci].replace(/,/g,''));
+          result[m][years[yi]][ri] = isNaN(val) ? null : val;
+        }
+      });
+    });
+  });
+  return result;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MAIN LOAD
+═══════════════════════════════════════════════════════════ */
+async function loadData() {
+  setStatus('loading', 'กำลังโหลดข้อมูล…');
+  setRefreshLoading(true);
+
+  // Try Google Sheet for current country
+  if (CONFIG.sheetId) {
+    const sheetData = await fetchSheet(C);
+    if (sheetData) {
+      DB[C] = { ...BUILT_IN[C], ...sheetData };
+      usingSheet = true;
+      setStatus('ok', `✅ โหลดจาก Google Sheet เรียบร้อย — ข้อมูลล่าสุด`);
+    } else {
+      setStatus('ok', '⚠️ ใช้ข้อมูล built-in (ไม่พบ Sheet หรือ Sheet ว่าง)');
+    }
+  } else {
+    setStatus('ok', '📦 ใช้ข้อมูล built-in (อัปเดต 24 ก.ค. 2026) — ตั้งค่า Google Sheet เพื่ออัปเดตอัตโนมัติ');
+  }
+
+  const now = new Date();
+  document.getElementById('lastUpdate').innerHTML =
+    `อัปเดต <b>${now.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}</b>`;
+
+  setRefreshLoading(false);
+  renderAll();
+}
+
+function setStatus(type, msg) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot ' + type;
+  document.getElementById('statusMsg').textContent = msg;
+}
+function setRefreshLoading(b) {
+  const btn = document.getElementById('refreshBtn');
+  btn.classList.toggle('loading', b);
+  btn.querySelector('span') && (btn.querySelector('span').textContent = b ? 'กำลังโหลด…' : 'Refresh');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════════ */
+const sum = a => a ? a.reduce((t,v)=>v==null?t:t+v, 0)||null : null;
+function fmtV(v, u) {
+  if (v==null) return '—';
+  if (u==='M') return (v/1e6).toFixed(2);
+  return Math.round(v/1e3).toLocaleString()+'K';
+}
+function fmtKPI(v, u) {
+  if (v==null) return '—';
+  if (u==='M') return (v/1e6).toFixed(1)+'M';
+  const k = v/1e3;
+  return k>=1000 ? (k/1000).toFixed(1)+'M' : Math.round(k)+'K';
+}
+function unit(cid) { return cid==='china'||cid==='usa' ? 'M' : 'K'; }
+function yoyH(c, p) {
+  if (c==null||p==null||p===0) return '<span class="yna">—</span>';
+  const pct = (c-p)/p*100;
+  return `<span class="${pct>=0?'yp':'yn'}">${pct>=0?'+':''}${pct.toFixed(1)}%</span>`;
+}
+function impIm(p, s, e) {
+  if (p==null||s==null) return null;
+  return s - p + (e==null?0:e);
+}
+function annProd(cid, yr) {
+  const d = DB[cid]; if(!d) return 0;
+  return d.production[yr] ? d.production[yr].reduce((a,v)=>v==null?a:a+v,0) : 0;
+}
+function syncActiveStyle(selector, activeVal, attrName, col) {
+  document.querySelectorAll(selector).forEach(el => {
+    const a = el.dataset[attrName] == activeVal || el.dataset[attrName] == String(activeVal);
+    el.classList.toggle('active', a);
+    if (col) { el.style.background = a ? col : ''; el.style.color = a ? '#fff' : ''; el.style.borderColor = a ? col : ''; }
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   RENDER FUNCTIONS
+═══════════════════════════════════════════════════════════ */
+function renderAll() {
+  renderWorldBar();
+  buildCtabs();
+  renderKPIs();
+  renderTable();
+  renderChart();
+}
+
+function renderWorldBar() {
+  const wp = CONFIG.worldProd[WY] || CONFIG.worldProd[2025];
+  const yoy = CONFIG.worldYoY[WY] || 0;
+  const dash20 = Object.keys(DB).reduce((a,c)=>a+annProd(c,WY),0);
+  document.getElementById('worldTotals').innerHTML = `
+    <div class="world-kpi" style="border-color:#6B7280">
+      <div class="wl">Global ${WY}</div>
+      <div class="wv">${(wp/1e6).toFixed(1)}M</div>
+      <div class="ws ${yoy>=0?'pos':'neg'}">${yoy>=0?'+':''}${yoy}% YoY</div>
+    </div>
+    <div class="world-kpi" style="border-color:#3B82F6">
+      <div class="wl">20 ประเทศใน Dashboard</div>
+      <div class="wv">${(dash20/1e6).toFixed(1)}M</div>
+      <div class="ws neu">${(dash20/wp*100).toFixed(1)}% of world</div>
+    </div>`;
+  const sorted = Object.keys(DB).map(c=>({c,prod:annProd(c,WY)})).sort((a,b)=>b.prod-a.prod);
+  const maxP = sorted[0].prod;
+  document.getElementById('shareBars').innerHTML = sorted.map(({c,prod}) => {
+    const d=DB[c], pct=prod/wp*100, bw=Math.min(prod/maxP*100,100);
+    const prev = WY>2023?annProd(c,WY-1):null;
+    const yoyT = prev ? (((prod-prev)/prev*100>=0?'+':'')+((prod-prev)/prev*100).toFixed(1)+'%') : '—';
+    const yoyC = prev&&(prod-prev)>=0 ? 'pos' : 'neg';
+    return `<div class="share-row">
+      <span class="s-flag">${d.flag}</span>
+      <span class="s-name">${d.label}</span>
+      <div class="s-bar"><div class="s-fill" style="width:${bw}%;background:${d.color}"></div></div>
+      <span class="s-pct">${pct.toFixed(1)}%</span>
+      <span class="s-abs">${(prod/1e6).toFixed(2)}M</span>
+      <span class="s-yoy ${yoyC}">${yoyT}</span>
+    </div>`;
+  }).join('');
+  syncActiveStyle('[data-wy]',''+WY,'wy',false);
+  document.querySelectorAll('[data-wy]').forEach(b=>{
+    const a=parseInt(b.dataset.wy)===WY;
+    b.style.background=a?'#3B82F6':''; b.style.color=a?'#fff':''; b.style.borderColor=a?'#3B82F6':'';
+  });
+}
+
+function buildCtabs() {
+  const rc = REGIONS[R].color;
+  document.querySelectorAll('.rtab').forEach(t=>{
+    const a=t.dataset.r===R;
+    t.classList.toggle('active',a);
+    t.style.background=a?rc:''; t.style.color=a?'#fff':''; t.style.borderColor=a?rc:'';
+  });
+  document.getElementById('ctabs').innerHTML = REGIONS[R].countries.map(cid => {
+    const d=DB[cid], isC=cid===C;
+    return `<button class="ctab${isC?' active':''}" data-c="${cid}" onclick="setC('${cid}')"
+      ${isC?`style="color:${d.color};--c:${d.color}"`:''}>
+      ${d.flag} ${d.label}
+    </button>`;
+  }).join('');
+}
+
+function renderKPIs() {
+  const d=DB[C], u=unit(C), col=d.color;
+  const ml=['การผลิต','ยอดขาย','ส่งออก'];
+  let kh = '';
+  ['production','sales','exports'].forEach((m,i)=>{
+    const t24=sum(d[m][2024]), t25=sum(d[m][2025]);
+    const pct=t24&&t25?(t25-t24)/t24*100:null;
+    kh+=`<div class="kpi" style="--kc:${col}">
+      <div class="kpi-lbl">${ml[i]} 2025</div>
+      <div class="kpi-val">${fmtKPI(t25,u)}</div>
+      <div class="kpi-sub ${pct==null?'neu':pct>=0?'pos':'neg'}">${pct!=null?(pct>=0?'+':'')+pct.toFixed(1)+'% vs 2024':'—'}</div>
+    </div>`;
+  });
+  const dd=d[M==='all'?'sales':M==='imports'?'production':M];
+  const d26a=DD26vals();
+  const latV=d26a.length?d26a[d26a.length-1].v:null;
+  const latM=d26a.length?d26a[d26a.length-1].m:'—';
+  const prevV=d26a.length?d[M==='all'?'sales':M==='imports'?'production':M][2025][d26a[d26a.length-1].i]:null;
+  const lP=latV&&prevV?(latV-prevV)/prevV*100:null;
+  kh+=`<div class="kpi" style="--kc:${col}">
+    <div class="kpi-lbl">ล่าสุด ${latM} 2026</div>
+    <div class="kpi-val">${fmtKPI(latV,u)}</div>
+    <div class="kpi-sub ${lP==null?'neu':lP>=0?'pos':'neg'}">${lP!=null?(lP>=0?'+':'')+lP.toFixed(1)+'% YoY':'—'}</div>
+  </div>`;
+  document.getElementById('kpis').innerHTML=kh;
+}
+
+function DD26vals() {
+  const d=DB[C], mm=M==='all'||M==='sales'?'sales':M==='production'?'production':M==='exports'?'exports':'sales';
+  return (d[mm][2026]||[]).map((v,i)=>({v,i,m:MO[i]})).filter(x=>x.v!=null);
+}
+
+function renderTable() {
+  const d=DB[C], u=unit(C), col=d.color;
+  const TY_=TY, PY=TY-1;
+  const wp=CONFIG.worldProd[TY_]||CONFIG.worldProd[2025];
+  const sp=M==='all'||M==='production', ss=M==='all'||M==='sales';
+  const se=M==='all'||M==='exports', si=M==='all'||M==='imports';
+  const tyL=TY_===2026?`${TY_} ✦`:String(TY_);
+  let hC=`<th rowspan="2" style="text-align:left">เดือน</th>`,hC2='';
+  if(sp){hC+=`<th colspan="2" class="grp-prod">⚙️ ผลิต</th>`;hC2+=`<th>${tyL}</th><th>YoY</th>`;}
+  if(ss){hC+=`<th colspan="2" class="grp-sales">🏠 ขาย</th>`;hC2+=`<th>${tyL}</th><th>YoY</th>`;}
+  if(se){hC+=`<th colspan="2" class="grp-exp">✈️ ส่งออก</th>`;hC2+=`<th>${tyL}</th><th>YoY</th>`;}
+  if(si){hC+=`<th colspan="2" class="grp-imp">📦 Implied Import</th>`;hC2+=`<th>${tyL}</th><th>YoY</th>`;}
+  hC+=`<th class="grp-share">🌐 World%</th>`;
+  let rows='';
+  MO.forEach((mo,i)=>{
+    const pT=d.production[TY_]?d.production[TY_][i]:null;
+    const sT=d.sales[TY_]?d.sales[TY_][i]:null;
+    const eT=d.exports[TY_]?d.exports[TY_][i]:null;
+    const pP=d.production[PY]?d.production[PY][i]:null;
+    const sP=d.sales[PY]?d.sales[PY][i]:null;
+    const eP=d.exports[PY]?d.exports[PY][i]:null;
+    const iT=impIm(pT,sT,eT), iP=impIm(pP,sP,eP);
+    const ms=pT!=null?(pT/(wp/12)*100).toFixed(1)+'%':'—';
+    const isNew=TY_===2026&&(pT!=null||sT!=null);
+    let tds=`<td>${mo}</td>`;
+    if(sp) tds+=`<td>${fmtV(pT,u)}</td><td>${yoyH(pT,pP)}</td>`;
+    if(ss) tds+=`<td>${fmtV(sT,u)}</td><td>${yoyH(sT,sP)}</td>`;
+    if(se) tds+=`<td>${fmtV(eT,u)}</td><td>${yoyH(eT,eP)}</td>`;
+    if(si) tds+=`<td class="imp-td">${fmtV(iT,u)}</td><td>${yoyH(iT,iP)}</td>`;
+    tds+=`<td class="share-td">${ms}</td>`;
+    rows+=`<tr class="${isNew?'new-row':''}">${tds}</tr>`;
+  });
+  // Total
+  const tpT=sum(d.production[TY_]),tsT=sum(d.sales[TY_]),teT=sum(d.exports[TY_]);
+  const tpP=sum(d.production[PY]),tsP=sum(d.sales[PY]),teP=sum(d.exports[PY]);
+  const tiT=tpT!=null&&tsT!=null?impIm(tpT,tsT,teT||0):null;
+  const tiP=impIm(tpP,tsP,teP||0);
+  const as=tpT!=null?(tpT/wp*100).toFixed(1)+'%':'—';
+  let totTds=`<td>รวมปี</td>`;
+  if(sp) totTds+=`<td>${fmtV(tpT,u)}</td><td>${yoyH(tpT,tpP)}</td>`;
+  if(ss) totTds+=`<td>${fmtV(tsT,u)}</td><td>${yoyH(tsT,tsP)}</td>`;
+  if(se) totTds+=`<td>${fmtV(teT,u)}</td><td>${yoyH(teT,teP)}</td>`;
+  if(si) totTds+=`<td class="imp-td">${fmtV(tiT,u)}</td><td>${yoyH(tiT,tiP)}</td>`;
+  totTds+=`<td class="share-td">${as}</td>`;
+  rows+=`<tr class="tot">${totTds}</tr>`;
+  document.getElementById('tableWrap').innerHTML =
+    `<table><thead><tr>${hC}</tr><tr>${hC2}<th>${PY}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderChart() {
+  const d=DB[C], u=unit(C), col=d.color;
+  function getDS(yr,metric) {
+    if(metric==='imports') return (d.production[yr]||Array(12).fill(null)).map((p,i)=>{
+      const v=impIm(p,d.sales[yr]?d.sales[yr][i]:null,d.exports[yr]?d.exports[yr][i]:null);
+      return v==null?null:v/(u==='M'?1e6:1e3);
+    });
+    const mm=metric==='all'||metric==='sales'?'sales':metric==='production'?'production':'exports';
+    return (d[mm][yr]||Array(12).fill(null)).map(v=>v==null?null:v/(u==='M'?1e6:1e3));
+  }
+  const cY2=TY-2, cY1=TY-1;
+  if(chartInst) chartInst.destroy();
+  chartInst = new Chart(document.getElementById('chart'),{
+    type:'line',
+    data:{labels:MO,datasets:[
+      {label:String(cY2),data:getDS(cY2,M),borderColor:'#374151',backgroundColor:'transparent',borderWidth:1.5,pointRadius:2,borderDash:[4,3],tension:.3,spanGaps:false},
+      {label:String(cY1),data:getDS(cY1,M),borderColor:'#6B7280',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.3,spanGaps:false},
+      {label:TY===2026?'2026 ✦':String(TY),data:getDS(TY,M),borderColor:col,backgroundColor:col+'18',borderWidth:2.5,pointRadius:5,tension:.3,spanGaps:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'#1E2028',borderColor:'#2A2D38',borderWidth:1,
+        titleColor:'#F0F1F5',bodyColor:'#8A8FA8',
+        callbacks:{label:ctx=>{
+          if(ctx.parsed.y==null) return null;
+          return `${ctx.dataset.label}: ${u==='M'?ctx.parsed.y.toFixed(2)+'M':Math.round(ctx.parsed.y).toLocaleString()+'K'}`;
+        }}}},
+      scales:{
+        x:{grid:{color:'#1E2028'},ticks:{color:'#6B7280',font:{size:10},autoSkip:false,maxRotation:0}},
+        y:{grid:{color:'#1E2028'},ticks:{color:'#6B7280',font:{size:10},
+          callback:v=>u==='M'?v.toFixed(1)+'M':Math.round(v)+'K'}}}
+    }
+  });
+  const mL={all:'ยอดขาย',production:'การผลิต',sales:'ยอดขาย',exports:'การส่งออก',imports:'Implied Import'};
+  document.getElementById('chartTitle').textContent=`${mL[M]} — ${d.flag} ${d.label} (${TY} vs ${cY1} vs ${cY2})`;
+  document.getElementById('lgd').innerHTML=
+    `<span class="lgd-item"><span class="lgd-line" style="background:#374151"></span>${cY2}</span>
+     <span class="lgd-item"><span class="lgd-line" style="background:#6B7280"></span>${cY1}</span>
+     <span class="lgd-item"><span class="lgd-line" style="background:${col}"></span>${TY===2026?'2026 ✦':TY}</span>`;
+  document.getElementById('srcNote').textContent = d.src;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CONTROLS
+═══════════════════════════════════════════════════════════ */
+function setR(r){
+  R=r; C=REGIONS[r].countries[0]; buildCtabs(); renderKPIs(); renderTable(); renderChart();
+  syncMpills();
+}
+function setC(cid){
+  C=cid; const col=DB[cid].color;
+  document.querySelectorAll('.ctab').forEach(t=>{
+    const a=t.dataset.c===cid;
+    t.classList.toggle('active',a);
+    t.style.color=a?col:''; t.style.setProperty('--c',a?col:'');
+  });
+  syncMpills();
+  renderKPIs(); renderTable(); renderChart();
+  if(CONFIG.sheetId) loadData(); // re-fetch sheet for new country
+}
+function setTY(ty){
+  TY=ty;
+  document.querySelectorAll('[data-ty]').forEach(b=>{
+    const a=parseInt(b.dataset.ty)===ty;
+    b.classList.toggle('active',a);
+    const col=DB[C].color;
+    b.style.background=a?col:''; b.style.color=a?'#fff':''; b.style.borderColor=a?col:'';
+  });
+  renderTable(); renderChart();
+}
+function setM(m){
+  M=m; syncMpills(); renderKPIs(); renderTable(); renderChart();
+}
+function setWY(y){ WY=y; renderWorldBar(); }
+function syncMpills(){
+  const col=DB[C].color;
+  document.querySelectorAll('.mpill').forEach(p=>{
+    const a=p.dataset.m===M;
+    p.classList.toggle('active',a);
+    p.style.background=a?col:''; p.style.color=a?'#fff':''; p.style.borderColor=a?col:'';
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CONFIG
+═══════════════════════════════════════════════════════════ */
+function saveConfig(){
+  const id = document.getElementById('cfgSheetId').value.trim();
+  CONFIG.sheetId = id;
+  localStorage.setItem('sheetId', id);
+  document.getElementById('sheetLink').href =
+    id ? `https://docs.google.com/spreadsheets/d/${id}` : '#';
+  document.getElementById('configOverlay').classList.remove('open');
+  loadData();
+}
+function closeConfigIfOutside(e){
+  if(e.target===document.getElementById('configOverlay'))
+    e.target.classList.remove('open');
+}
+function copyPrompt(){
+  const text=document.getElementById('claudePrompt').innerText;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.querySelector('.copy-btn');
+    btn.textContent='✅ คัดลอกแล้ว!';
+    setTimeout(()=>btn.textContent='📋 Copy Prompt',2000);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════ */
+(function init(){
+  // Restore sheet ID
+  const saved=localStorage.getItem('sheetId')||'';
+  CONFIG.sheetId=saved;
+  if(saved){
+    document.getElementById('cfgSheetId').value=saved;
+    document.getElementById('sheetLink').href=`https://docs.google.com/spreadsheets/d/${saved}`;
+  }
+  // Init metric pills with default color
+  syncMpills();
+  // Init TY buttons
+  document.querySelectorAll('[data-ty]').forEach(b=>{
+    const a=parseInt(b.dataset.ty)===TY;
+    if(a){b.style.background=DB[C].color;b.style.color='#fff';b.style.borderColor=DB[C].color;}
+  });
+  loadData();
+})();
+</script>
+</body>
+</html>
